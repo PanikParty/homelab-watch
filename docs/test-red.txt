@@ -1,0 +1,351 @@
+test_diagnose_dry_run_terminates (tests.test_hostwatch.TestDiagnoseEntryPoint.test_diagnose_dry_run_terminates)
+Dry-run diagnose must terminate well within 100 s. ... skipped 'hostwatch-diagnose.py not yet created'
+test_diagnose_file_exists (tests.test_hostwatch.TestDiagnoseEntryPoint.test_diagnose_file_exists)
+BASELINE FAIL: hostwatch-diagnose.py does not exist. ... FAIL
+test_diagnose_help_exits_cleanly (tests.test_hostwatch.TestDiagnoseEntryPoint.test_diagnose_help_exits_cleanly) ... skipped 'hostwatch-diagnose.py not yet created'
+test_different_host_not_blocked (tests.test_hostwatch.TestFixCooldownHostScoped.test_different_host_not_blocked)
+BASELINE BUG: cooldown keyed by bare unit name blocks other hosts. ... ok
+test_legacy_bare_unit_does_not_block_host_scoped (tests.test_hostwatch.TestFixCooldownHostScoped.test_legacy_bare_unit_does_not_block_host_scoped)
+Legacy bare-unit keys in fixes must not block host-scoped cooldown. ... FAIL
+test_same_host_blocked (tests.test_hostwatch.TestFixCooldownHostScoped.test_same_host_blocked) ... FAIL
+test_base_uses_env_var (tests.test_hostwatch.TestHostwatchHomeOverride.test_base_uses_env_var)
+BASELINE BUG: BASE was hardcoded to /root/.hermes. ... FAIL
+test_200_ok (tests.test_hostwatch.TestHttpProbe.test_200_ok) ... ok
+test_404_ok (tests.test_hostwatch.TestHttpProbe.test_404_ok)
+Non-5xx is reachable; 404 means service up, content absent. ... ok
+test_500_error_even_with_accepted (tests.test_hostwatch.TestHttpProbe.test_500_error_even_with_accepted)
+5xx always fails even when accepted_statuses is set. ... ERROR
+test_500_not_ok (tests.test_hostwatch.TestHttpProbe.test_500_not_ok)
+BASELINE BUG: HTTP 500 returned 'ok'. Must be 'error'. ... FAIL
+test_503_not_ok (tests.test_hostwatch.TestHttpProbe.test_503_not_ok) ... FAIL
+test_mcp_400_accepted (tests.test_hostwatch.TestHttpProbe.test_mcp_400_accepted)
+BASELINE BUG: accepted_statuses param did not exist; 400 → not-ok. ... ERROR
+test_mcp_405_accepted (tests.test_hostwatch.TestHttpProbe.test_mcp_405_accepted) ... ERROR
+test_rc28_hangs (tests.test_hostwatch.TestHttpProbe.test_rc28_hangs) ... ok
+test_rc7_refused (tests.test_hostwatch.TestHttpProbe.test_rc7_refused) ... ok
+test_fresh_data_accepted (tests.test_hostwatch.TestHubFreshness.test_fresh_data_accepted) ... ok
+test_future_ts_rejected (tests.test_hostwatch.TestHubFreshness.test_future_ts_rejected)
+BASELINE BUG: implausibly future timestamp not checked. ... FAIL
+test_no_timestamp_with_fresh_data_accepted (tests.test_hostwatch.TestHubFreshness.test_no_timestamp_with_fresh_data_accepted)
+Entries with no timestamp field should be accepted (legacy agents). ... ok
+test_online_false_rejected (tests.test_hostwatch.TestHubFreshness.test_online_false_rejected)
+BASELINE BUG: online=false not checked. ... FAIL
+test_stale_ts_rejected (tests.test_hostwatch.TestHubFreshness.test_stale_ts_rejected)
+BASELINE BUG: no freshness check; stale data used silently. ... FAIL
+test_new_incident (tests.test_hostwatch.TestIncidentDiff.test_new_incident) ... FAIL
+test_no_recovery_at_startup (tests.test_hostwatch.TestIncidentDiff.test_no_recovery_at_startup)
+BASELINE BUG: no incident state at all; startup with healthy fleet must not emit recovered. ... FAIL
+test_recovery (tests.test_hostwatch.TestIncidentDiff.test_recovery) ... FAIL
+test_reminder_after_six_hours (tests.test_hostwatch.TestIncidentDiff.test_reminder_after_six_hours) ... FAIL
+test_same_unit_different_host_independent (tests.test_hostwatch.TestIncidentDiff.test_same_unit_different_host_independent)
+Same unit name on different hosts must be tracked independently. ... FAIL
+test_severity_escalation (tests.test_hostwatch.TestIncidentDiff.test_severity_escalation) ... FAIL
+test_unchanged_no_event (tests.test_hostwatch.TestIncidentDiff.test_unchanged_no_event) ... FAIL
+test_monitor_file_exists (tests.test_hostwatch.TestMonitorEntryPoint.test_monitor_file_exists)
+BASELINE FAIL: hostwatch-monitor.py does not exist. ... FAIL
+test_monitor_outputs_valid_json (tests.test_hostwatch.TestMonitorEntryPoint.test_monitor_outputs_valid_json)
+Monitor must write valid JSON to stdout on every run. ... skipped 'hostwatch-monitor.py not yet created'
+test_monitor_payload_stable_between_runs (tests.test_hostwatch.TestMonitorEntryPoint.test_monitor_payload_stable_between_runs)
+BASELINE FAIL: no monitor; stable-JSON contract not implemented. ... skipped 'hostwatch-monitor.py not yet created'
+test_monitor_payload_under_8k (tests.test_hostwatch.TestMonitorEntryPoint.test_monitor_payload_under_8k)
+Monitor payload must stay under the 8 K cron context cap. ... skipped 'hostwatch-monitor.py not yet created'
+test_different_host_service_not_suppressed (tests.test_hostwatch.TestParentHostSuppression.test_different_host_service_not_suppressed) ... FAIL
+test_service_not_suppressed_when_host_up (tests.test_hostwatch.TestParentHostSuppression.test_service_not_suppressed_when_host_up) ... FAIL
+test_service_suppressed_when_host_down (tests.test_hostwatch.TestParentHostSuppression.test_service_suppressed_when_host_down)
+BASELINE BUG: service incidents fired even when parent host was down. ... FAIL
+test_fix_result_has_verification_fields (tests.test_hostwatch.TestRepairVerification.test_fix_result_has_verification_fields)
+BASELINE BUG: result only had 'ok', missing attempted/command_success/application_verified. ... FAIL
+test_ssh_failure_is_not_success (tests.test_hostwatch.TestRepairVerification.test_ssh_failure_is_not_success)
+SSH failure must not count as a successful restart. ... ok
+test_corrupt_json_raises (tests.test_hostwatch.TestStateLoadingFailClosed.test_corrupt_json_raises)
+BASELINE BUG: corrupt JSON silently reset state to empty (dangerous). ... FAIL
+test_file_not_found_returns_empty (tests.test_hostwatch.TestStateLoadingFailClosed.test_file_not_found_returns_empty)
+Missing state file is normal on first run; return empty state. ... ok
+
+======================================================================
+ERROR: test_500_error_even_with_accepted (tests.test_hostwatch.TestHttpProbe.test_500_error_even_with_accepted)
+5xx always fails even when accepted_statuses is set.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/root/homelab-watch/tests/test_hostwatch.py", line 119, in test_500_error_even_with_accepted
+    state, _ = self._run("500", 0, accepted_statuses=[400, 500])
+               ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/root/homelab-watch/tests/test_hostwatch.py", line 79, in _run
+    return hw.http_probe("http://example.com/", **kwargs)
+           ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+TypeError: http_probe() got an unexpected keyword argument 'accepted_statuses'
+
+======================================================================
+ERROR: test_mcp_400_accepted (tests.test_hostwatch.TestHttpProbe.test_mcp_400_accepted)
+BASELINE BUG: accepted_statuses param did not exist; 400 → not-ok.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/root/homelab-watch/tests/test_hostwatch.py", line 110, in test_mcp_400_accepted
+    state, _ = self._run("400", 0, accepted_statuses=[400, 405])
+               ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/root/homelab-watch/tests/test_hostwatch.py", line 79, in _run
+    return hw.http_probe("http://example.com/", **kwargs)
+           ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+TypeError: http_probe() got an unexpected keyword argument 'accepted_statuses'
+
+======================================================================
+ERROR: test_mcp_405_accepted (tests.test_hostwatch.TestHttpProbe.test_mcp_405_accepted)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/root/homelab-watch/tests/test_hostwatch.py", line 114, in test_mcp_405_accepted
+    state, _ = self._run("405", 0, accepted_statuses=[400, 405])
+               ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/root/homelab-watch/tests/test_hostwatch.py", line 79, in _run
+    return hw.http_probe("http://example.com/", **kwargs)
+           ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+TypeError: http_probe() got an unexpected keyword argument 'accepted_statuses'
+
+======================================================================
+FAIL: test_diagnose_file_exists (tests.test_hostwatch.TestDiagnoseEntryPoint.test_diagnose_file_exists)
+BASELINE FAIL: hostwatch-diagnose.py does not exist.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/root/homelab-watch/tests/test_hostwatch.py", line 466, in test_diagnose_file_exists
+    self.assertTrue(os.path.exists(DIAGNOSE_PY),
+    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                    f"hostwatch-diagnose.py must exist at {DIAGNOSE_PY}")
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: False is not true : hostwatch-diagnose.py must exist at /root/homelab-watch/hostwatch-diagnose.py
+
+======================================================================
+FAIL: test_legacy_bare_unit_does_not_block_host_scoped (tests.test_hostwatch.TestFixCooldownHostScoped.test_legacy_bare_unit_does_not_block_host_scoped)
+Legacy bare-unit keys in fixes must not block host-scoped cooldown.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/root/homelab-watch/tests/test_hostwatch.py", line 202, in test_legacy_bare_unit_does_not_block_host_scoped
+    self.assertIsNotNone(result, "Legacy bare-unit key must not block new host-scoped fix")
+    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: unexpectedly None : Legacy bare-unit key must not block new host-scoped fix
+
+======================================================================
+FAIL: test_same_host_blocked (tests.test_hostwatch.TestFixCooldownHostScoped.test_same_host_blocked)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/root/homelab-watch/tests/test_hostwatch.py", line 191, in test_same_host_blocked
+    self.assertIsNone(result, "Same host+unit must still be in cooldown")
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: {'unit': 'donsetch', 'ok': True, 'dry_run': False, 'summary': 'blknode/donsetch', 'newpid': '5678', 'elapsed': 0.0, 'detail': 'active NEWPID=5678'} is not None : Same host+unit must still be in cooldown
+
+======================================================================
+FAIL: test_base_uses_env_var (tests.test_hostwatch.TestHostwatchHomeOverride.test_base_uses_env_var)
+BASELINE BUG: BASE was hardcoded to /root/.hermes.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/root/homelab-watch/tests/test_hostwatch.py", line 392, in test_base_uses_env_var
+    self.assertTrue(
+    ~~~~~~~~~~~~~~~^
+        hw.BASE.startswith(tmp) or hw.CONFIG.startswith(tmp),
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        f"BASE or CONFIG must use HOSTWATCH_HOME; got BASE={hw.BASE}")
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: False is not true : BASE or CONFIG must use HOSTWATCH_HOME; got BASE=/root/.hermes
+
+======================================================================
+FAIL: test_500_not_ok (tests.test_hostwatch.TestHttpProbe.test_500_not_ok)
+BASELINE BUG: HTTP 500 returned 'ok'. Must be 'error'.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/root/homelab-watch/tests/test_hostwatch.py", line 93, in test_500_not_ok
+    self.assertNotEqual(state, "ok", "HTTP 500 must not count as reachable")
+    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 'ok' == 'ok' : HTTP 500 must not count as reachable
+
+======================================================================
+FAIL: test_503_not_ok (tests.test_hostwatch.TestHttpProbe.test_503_not_ok)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/root/homelab-watch/tests/test_hostwatch.py", line 98, in test_503_not_ok
+    self.assertNotEqual(state, "ok")
+    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^
+AssertionError: 'ok' == 'ok'
+
+======================================================================
+FAIL: test_future_ts_rejected (tests.test_hostwatch.TestHubFreshness.test_future_ts_rejected)
+BASELINE BUG: implausibly future timestamp not checked.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/root/homelab-watch/tests/test_hostwatch.py", line 151, in test_future_ts_rejected
+    self.assertNotIn("blknode", result, "Future-timestamped hub data must be filtered")
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 'blknode' unexpectedly found in {'blknode': {'host': 'blknode', 'cpu': {'total': 5.0}, 'timestamp': 1792100304.589593}} : Future-timestamped hub data must be filtered
+
+======================================================================
+FAIL: test_online_false_rejected (tests.test_hostwatch.TestHubFreshness.test_online_false_rejected)
+BASELINE BUG: online=false not checked.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/root/homelab-watch/tests/test_hostwatch.py", line 156, in test_online_false_rejected
+    self.assertNotIn("blknode", result, "Offline hub data must be filtered")
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 'blknode' unexpectedly found in {'blknode': {'host': 'blknode', 'cpu': {'total': 5.0}, 'online': False, 'timestamp': 1792099994.5914967}} : Offline hub data must be filtered
+
+======================================================================
+FAIL: test_stale_ts_rejected (tests.test_hostwatch.TestHubFreshness.test_stale_ts_rejected)
+BASELINE BUG: no freshness check; stale data used silently.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/root/homelab-watch/tests/test_hostwatch.py", line 146, in test_stale_ts_rejected
+    self.assertNotIn("blknode", result, "Stale hub data (>120 s) must be filtered")
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 'blknode' unexpectedly found in {'blknode': {'host': 'blknode', 'cpu': {'total': 5.0}, 'timestamp': 1792099704.5924911}} : Stale hub data (>120 s) must be filtered
+
+======================================================================
+FAIL: test_new_incident (tests.test_hostwatch.TestIncidentDiff.test_new_incident)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/root/homelab-watch/tests/test_hostwatch.py", line 304, in test_new_incident
+    events = self._diff(
+        {"blknode:service:donsetch": {"sev": "warn"}}, {})
+  File "/root/homelab-watch/tests/test_hostwatch.py", line 300, in _diff
+    self.fail("diff_incidents() not implemented")
+    ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: diff_incidents() not implemented
+
+======================================================================
+FAIL: test_no_recovery_at_startup (tests.test_hostwatch.TestIncidentDiff.test_no_recovery_at_startup)
+BASELINE BUG: no incident state at all; startup with healthy fleet must not emit recovered.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/root/homelab-watch/tests/test_hostwatch.py", line 340, in test_no_recovery_at_startup
+    events = self._diff({}, {})
+  File "/root/homelab-watch/tests/test_hostwatch.py", line 300, in _diff
+    self.fail("diff_incidents() not implemented")
+    ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: diff_incidents() not implemented
+
+======================================================================
+FAIL: test_recovery (tests.test_hostwatch.TestIncidentDiff.test_recovery)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/root/homelab-watch/tests/test_hostwatch.py", line 310, in test_recovery
+    events = self._diff(
+        {}, {"blknode:service:donsetch": {"sev": "warn"}})
+  File "/root/homelab-watch/tests/test_hostwatch.py", line 300, in _diff
+    self.fail("diff_incidents() not implemented")
+    ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: diff_incidents() not implemented
+
+======================================================================
+FAIL: test_reminder_after_six_hours (tests.test_hostwatch.TestIncidentDiff.test_reminder_after_six_hours)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/root/homelab-watch/tests/test_hostwatch.py", line 331, in test_reminder_after_six_hours
+    events = self._diff(
+        {"blknode:service:donsetch": {"sev": "warn"}},
+        {"blknode:service:donsetch": {"sev": "warn"}},
+        last_emitted=last)
+  File "/root/homelab-watch/tests/test_hostwatch.py", line 300, in _diff
+    self.fail("diff_incidents() not implemented")
+    ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: diff_incidents() not implemented
+
+======================================================================
+FAIL: test_same_unit_different_host_independent (tests.test_hostwatch.TestIncidentDiff.test_same_unit_different_host_independent)
+Same unit name on different hosts must be tracked independently.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/root/homelab-watch/tests/test_hostwatch.py", line 347, in test_same_unit_different_host_independent
+    events = self._diff(current, prior)
+  File "/root/homelab-watch/tests/test_hostwatch.py", line 300, in _diff
+    self.fail("diff_incidents() not implemented")
+    ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: diff_incidents() not implemented
+
+======================================================================
+FAIL: test_severity_escalation (tests.test_hostwatch.TestIncidentDiff.test_severity_escalation)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/root/homelab-watch/tests/test_hostwatch.py", line 316, in test_severity_escalation
+    events = self._diff(
+        {"fw:service:ollama": {"sev": "critical"}},
+        {"fw:service:ollama": {"sev": "warn"}})
+  File "/root/homelab-watch/tests/test_hostwatch.py", line 300, in _diff
+    self.fail("diff_incidents() not implemented")
+    ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: diff_incidents() not implemented
+
+======================================================================
+FAIL: test_unchanged_no_event (tests.test_hostwatch.TestIncidentDiff.test_unchanged_no_event)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/root/homelab-watch/tests/test_hostwatch.py", line 323, in test_unchanged_no_event
+    events = self._diff(
+        {"blknode:service:donsetch": {"sev": "warn"}},
+        {"blknode:service:donsetch": {"sev": "warn"}},
+        last_emitted=last)
+  File "/root/homelab-watch/tests/test_hostwatch.py", line 300, in _diff
+    self.fail("diff_incidents() not implemented")
+    ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: diff_incidents() not implemented
+
+======================================================================
+FAIL: test_monitor_file_exists (tests.test_hostwatch.TestMonitorEntryPoint.test_monitor_file_exists)
+BASELINE FAIL: hostwatch-monitor.py does not exist.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/root/homelab-watch/tests/test_hostwatch.py", line 426, in test_monitor_file_exists
+    self.assertTrue(os.path.exists(MONITOR_PY),
+    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                    f"hostwatch-monitor.py must exist at {MONITOR_PY}")
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: False is not true : hostwatch-monitor.py must exist at /root/homelab-watch/hostwatch-monitor.py
+
+======================================================================
+FAIL: test_different_host_service_not_suppressed (tests.test_hostwatch.TestParentHostSuppression.test_different_host_service_not_suppressed)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/root/homelab-watch/tests/test_hostwatch.py", line 279, in test_different_host_service_not_suppressed
+    self.fail("suppress_child_incidents() not implemented")
+    ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: suppress_child_incidents() not implemented
+
+======================================================================
+FAIL: test_service_not_suppressed_when_host_up (tests.test_hostwatch.TestParentHostSuppression.test_service_not_suppressed_when_host_up)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/root/homelab-watch/tests/test_hostwatch.py", line 265, in test_service_not_suppressed_when_host_up
+    self.fail("suppress_child_incidents() not implemented")
+    ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: suppress_child_incidents() not implemented
+
+======================================================================
+FAIL: test_service_suppressed_when_host_down (tests.test_hostwatch.TestParentHostSuppression.test_service_suppressed_when_host_down)
+BASELINE BUG: service incidents fired even when parent host was down.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/root/homelab-watch/tests/test_hostwatch.py", line 247, in test_service_suppressed_when_host_down
+    self.fail("suppress_child_incidents() not implemented")
+    ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: suppress_child_incidents() not implemented
+
+======================================================================
+FAIL: test_fix_result_has_verification_fields (tests.test_hostwatch.TestRepairVerification.test_fix_result_has_verification_fields)
+BASELINE BUG: result only had 'ok', missing attempted/command_success/application_verified.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/root/homelab-watch/tests/test_hostwatch.py", line 220, in test_fix_result_has_verification_fields
+    self.assertIn("attempted", result, "must have 'attempted' field")
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 'attempted' not found in {'unit': 'donsetch', 'ok': True, 'dry_run': False, 'summary': 'blknode/donsetch', 'newpid': '111', 'elapsed': 0.0, 'detail': 'active NEWPID=111'} : must have 'attempted' field
+
+======================================================================
+FAIL: test_corrupt_json_raises (tests.test_hostwatch.TestStateLoadingFailClosed.test_corrupt_json_raises)
+BASELINE BUG: corrupt JSON silently reset state to empty (dangerous).
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/root/homelab-watch/tests/test_hostwatch.py", line 376, in test_corrupt_json_raises
+    with self.assertRaises(Exception,
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^
+                           msg="Corrupt state must raise, not silently reset"):
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Exception not raised : Corrupt state must raise, not silently reset
+
+----------------------------------------------------------------------
+Ran 39 tests in 0.039s
+
+FAILED (failures=22, errors=3, skipped=5)

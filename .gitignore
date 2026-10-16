@@ -1,0 +1,32 @@
+__pycache__/
+*.pyc
+*.pyo
+.env
+*.log
+*.db
+
+# Runtime state and health files
+hostwatch-state.json
+hostwatch-state.json.tmp
+hostwatch.lock
+hostwatch.disabled
+*.health
+
+# Backup files
+*.bak
+*.backup
+*.orig
+
+# Private keys and secrets
+*.pem
+*.key
+id_rsa
+id_ed25519
+id_ecdsa
+
+# Editor/OS
+.DS_Store
+*.swp
+*.swo
+.idea/
+.vscode/

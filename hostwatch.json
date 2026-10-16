@@ -1,0 +1,67 @@
+{
+  "_comment": "hostwatch fleet + service watch config. Edit freely; hostwatch.py reads this every run.",
+
+  "thresholds": {
+    "runaway_cpu_pct": 90,
+    "runaway_min_age_s": 5400,
+    "runaway_min_ticks": 3,
+    "runaway_min_span_s": 1200,
+    "disk_warn_pct": 90,
+    "disk_min_gib": 5,
+    "mem_warn_pct": 92,
+    "load_per_cpu_warn": 2.5,
+    "temp_warn_c": 78,
+    "fix_cooldown_s": 21600,
+    "alert_cooldown_s": 21600,
+    "defect_repeat_count": 3,
+    "defect_window_s": 86400
+  },
+
+  "hosts": [
+    { "name": "g9",         "ip": "192.168.2.144", "role": "Hermes primary",     "exec": {"via": "local"} },
+    { "name": "blknode",    "ip": "192.168.2.155", "role": "Hermes agents + storage", "exec": {"via": "ssh", "alias": "blknode",    "sudo": true} },
+    { "name": "framework",  "ip": "192.168.2.195", "role": "image/video gen (family-shared)", "exec": {"via": "ssh", "alias": "framework-ip", "sudo": true} },
+    { "name": "mediavault", "ip": "192.168.2.129", "role": "OpenMediaVault NAS", "hub_name": "openmediavault", "exec": {"via": "ssh", "alias": "mediavault", "sudo": true} },
+    { "name": "orin1",      "ip": "192.168.2.180", "role": "Jetson Orin - OCR/transcode", "exec": {"via": "ssh", "alias": "orin1", "sudo": true} },
+    { "name": "dxp4800",    "ip": "192.168.2.134", "role": "Proxmox hypervisor", "exec": {"via": "ssh", "alias": "dxp4800",    "sudo": false} },
+    { "name": "proxmox1",   "ip": "192.168.2.207", "role": "Proxmox hypervisor", "exec": {"via": "ssh", "alias": "proxmox1",   "sudo": true} },
+    { "name": "llm-infra",  "ip": "192.168.2.136", "role": "LXC 103 on dxp4800 - Ollama for MemTensor",
+      "exec": {"via": "pct", "parent": "dxp4800", "ctid": 103},
+      "container": true,
+      "_note": "cpu_unreliable: lxcfs passes the HOST's per-CPU /proc/stat lines into the container, so this agent's cpu%/load mirror the parent's first N cores. Never raise a CPU-runaway alert from this host's numbers - the parent's own agent reports the real burn." },
+    { "name": "media03",    "ip": "192.168.2.210", "role": "VM on proxmox1 - ffmpeg/VAAPI",
+      "exec": {"via": "ssh", "alias": null, "sudo": true},
+      "expect_no_agent": true,
+      "_note": "No distbtop agent and no ssh alias; reachability-only until one is added." }
+  ],
+
+  "services": [
+    { "host": "blknode",  "name": "donsetch (web-extract MCP)", "unit": "donsetch",
+      "probe": "http://192.168.2.155:8765/mcp", "autofix": true,
+      "accepted_statuses": [400, 401, 405, 406],
+      "_why": "Known leaker: v3.6.5 mishandles half-closed connections, leaks CLOSE-WAIT sockets and pins a tokio worker at 100% of a core. Restart is the documented remedy. MCP GET probes return 400/405/406 by design." },
+
+    { "host": "llm-infra", "name": "ollama (MemTensor embeddings)", "unit": "ollama",
+      "probe": "http://192.168.2.136:11434/api/tags", "autofix": true },
+
+    { "host": "framework", "name": "ollama (agent vision backend)", "unit": "ollama",
+      "probe": "http://192.168.2.195:11434/api/tags", "autofix": true,
+      "_why": "If this dies the agent goes blind to every image." },
+
+    { "host": "g9", "name": "homelab-index", "unit": "homelab-index.service",
+      "probe": "http://192.168.2.144:8080/health", "autofix": false },
+    { "host": "g9", "name": "shelly-dash", "unit": "shelly-dash.service",
+      "probe": "http://192.168.2.144:8088/", "autofix": false },
+    { "host": "g9", "name": "BLE collector", "unit": "ble-collector.service",
+      "probe": "http://192.168.2.144:8093/health", "autofix": false },
+    { "host": "g9", "name": "BLE dash/radar", "unit": null,
+      "probe": "http://192.168.2.144:8092/", "autofix": false },
+    { "host": "g9", "name": "distbtop hub", "unit": "distbtop-hub.service",
+      "probe": "http://192.168.2.144:9780/", "autofix": false },
+
+    { "host": "orin1", "name": "OCR service", "unit": null,
+      "probe": "http://192.168.2.180:8090/docs", "autofix": false },
+    { "host": "framework", "name": "transcriber", "unit": null,
+      "probe": "http://192.168.2.195:8095/", "autofix": false }
+  ]
+}
