@@ -30,9 +30,9 @@
       "container": true,
       "_note": "cpu_unreliable: lxcfs passes the HOST's per-CPU /proc/stat lines into the container, so this agent's cpu%/load mirror the parent's first N cores. Never raise a CPU-runaway alert from this host's numbers - the parent's own agent reports the real burn." },
     { "name": "media03",    "ip": "192.168.2.210", "role": "VM on proxmox1 - ffmpeg/VAAPI",
-      "exec": {"via": "ssh", "alias": null, "sudo": true},
-      "expect_no_agent": true,
-      "_note": "No distbtop agent and no ssh alias; reachability-only until one is added." }
+      "exec": {"via": "ssh", "alias": "media03", "sudo": true},
+      "expect_no_agent": false,
+      "_note": "distbtop agent enabled; full metrics monitoring for VM 103 on proxmox1." }
   ],
 
   "services": [
