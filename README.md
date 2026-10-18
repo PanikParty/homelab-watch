@@ -25,6 +25,33 @@ Healthy startup may invoke the model once to establish the scheduler baseline; t
 
 Runtime state and logs live outside this repository under `/root/.hermes/` and are ignored by Git. `HOSTWATCH_HOME` can point to an isolated runtime directory for tests.
 
+## Declared maintenance (planned downtime)
+
+Never delete a host or disable the job for planned work — declare a window. The
+override file is transient, untracked runtime state and expires on its own:
+
+```bash
+cat > /root/.hermes/hostwatch.maintenance.json <<'JSON'
+{"hosts": {
+  "proxmox1": {"until": "2026-10-18T18:30:00-07:00",
+               "note": "powered off to investigate cooling"}}}
+JSON
+```
+
+While the window is open the host is not probed (no SSH timeouts, no agent
+wakes), services on it are skipped, and any prior incident is marked
+`suppressed` instead of emitting a false `recovered`. Hosts that declare
+`parent_host` — e.g. `mediavault` (VM 101) and `media03` (VM 103) on `proxmox1`
+— inherit the window from their hypervisor, so one entry covers the whole
+hypervisor plus its guests. When the window expires the hosts are probed again
+and any real outage returns as a normal `new` event. A malformed override file
+is logged and ignored rather than silently disarming the watch.
+
+To end maintenance early, set `until` in the past (or delete the file); the next
+tick resumes probing immediately. A durable per-host `maintenance_until` /
+`maintenance_note` in `hostwatch.json` is also honored for structural windows
+that belong with the inventory.
+
 ## Tests and manual checks
 
 ```bash

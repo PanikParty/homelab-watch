@@ -363,13 +363,88 @@ def sudo_prefix(hcfg):
 
 # ---------------------------------------------------------------- detection
 
-def check_hosts(cfg):
+def _parse_ts(s):
+    """Parse an ISO-8601 timestamp; naive values are read as local time."""
+    if not s:
+        return None
+    try:
+        dt = datetime.fromisoformat(str(s).strip().replace("Z", "+00:00"))
+    except Exception:
+        return None
+    if dt.tzinfo is None:
+        dt = dt.astimezone()
+    return dt.timestamp()
+
+
+MAINT_FILE = os.path.join(BASE, "hostwatch.maintenance.json")
+
+
+def maintenance_hosts(cfg, now=None):
+    """Return {host_name: {note, until}} for hosts under declared maintenance.
+
+    Two sources, both optional:
+      * per-host ``maintenance_until`` in hostwatch.json (durable/structural)
+      * ``$BASE/hostwatch.maintenance.json`` — transient override, untracked:
+            {"hosts": {"proxmox1": {"until": "2026-10-18T18:30:00-07:00",
+                                     "note": "powered off for cooling"}}}
+    A host is quiet while its window is in the future. Hosts naming it in
+    ``parent_host`` inherit that window (a VM/LXC follows its hypervisor), so
+    powering off proxmox1 also quiets media03/mediavault with one entry.
+    """
+    now = time.time() if now is None else now
+    hosts = cfg.get("hosts", [])
+
+    declared = {}
+    for h in hosts:
+        if h.get("maintenance_until"):
+            declared[h["name"]] = {"until": h["maintenance_until"],
+                                   "note": h.get("maintenance_note", "") or ""}
+    try:
+        with open(MAINT_FILE) as fh:
+            over = (json.load(fh) or {}).get("hosts") or {}
+        for name, spec in over.items():
+            if isinstance(spec, str):
+                spec = {"until": spec}
+            declared[name] = {"until": (spec or {}).get("until"),
+                              "note": (spec or {}).get("note", "") or ""}
+    except FileNotFoundError:
+        pass
+    except Exception as exc:  # malformed override must never disable the watch
+        log(f"WARN maintenance override unreadable ({exc}); ignoring")
+
+    active = {}
+    for name, spec in declared.items():
+        until = _parse_ts(spec["until"])
+        if until and until > now:
+            active[name] = {"note": spec["note"], "until": spec["until"]}
+    for _ in range(4):  # resolve short inheritance chains; fleet is tiny
+        for h in hosts:
+            p = h.get("parent_host")
+            if p in active and h["name"] not in active:
+                note = active[p]["note"]
+                active[h["name"]] = {
+                    "note": (f"follows {p}" + (f" – {note}" if note else "")),
+                    "until": active[p]["until"],
+                }
+    return active
+
+
+
+def check_hosts(cfg, maint=None):
     """Reachability + resource pressure.  Hub first, then agent, then ping."""
     th = cfg["thresholds"]
-    hosts = cfg["hosts"]
+    maint = maint or {}
+    hosts = [h for h in cfg["hosts"] if h["name"] not in maint]
     hub = hub_snapshot()
 
     results = {}
+    # Maintenance hosts are reported but never probed, so a deliberately
+    # powered-off box cannot raise host_down or trip a remote agent.
+    for h in cfg["hosts"]:
+        if h["name"] in maint:
+            results[h["name"]] = {"host": h, "metrics": None, "ping": None,
+                                  "src": "maintenance",
+                                  "maintenance": maint[h["name"]]}
 
     def collect(h):
         key = norm(h.get("hub_name") or h["name"])
@@ -389,6 +464,8 @@ def check_hosts(cfg):
     findings = []
     for name, r in results.items():
         h, m = r["host"], r["metrics"]
+        if r.get("src") == "maintenance":
+            continue
         if m is None and not r["ping"]:
             findings.append(dict(sev="critical", host=name, kind="host_down",
                                  detail="unreachable (no agent, no ping)"))
@@ -535,8 +612,11 @@ def resolve_runaway(cfg, hostname, hostcfg, finding, st):
     return finding
 
 
-def check_services(cfg):
-    svcs = [s for s in cfg["services"] if s.get("probe")]
+def check_services(cfg, maint=None):
+    maint = maint or {}
+    svcs = [s for s in cfg["services"]
+            if s.get("probe") and s.get("host") not in maint]
+
 
     def one(s):
         state, detail = http_probe(s["probe"],
@@ -809,7 +889,7 @@ def _fixed_this_run(host, f, fixes):
 # ---------------------------------------------------------------- payload builders
 
 def _build_monitor_payload(current_incidents, events, new_escalations, fixes, now,
-                           max_bytes=7900):
+                           max_bytes=7900, maint=None):
     """Build monitor JSON payload; guarantee <=max_bytes UTF-8 encoded."""
     active = {k: v for k, v in current_incidents.items()
               if v.get("sev") in ("warn", "critical")}
@@ -845,6 +925,9 @@ def _build_monitor_payload(current_incidents, events, new_escalations, fixes, no
         "fixes_count": len(fix_summaries),
         "summary": f"{len(active)} active" if active else "healthy",
     }
+    if maint:
+        payload["maintenance"] = {k: v for k, v in sorted(maint.items())}
+        payload["summary"] += f", {len(maint)} in maintenance"
     # Guarantee size cap: trim detail progressively.
     for limit in (300, 120, 60, 0):
         p = _truncate(payload, limit) if limit < 300 else payload
@@ -892,6 +975,15 @@ def _build_monitor_payload(current_incidents, events, new_escalations, fixes, no
 def _build_human_report(host_results, svc_results, findings, fixes,
                         unresolved, escalations, events, cfg):
     lines = []
+    maint = {name: (r.get("maintenance") or {})
+             for name, r in (host_results or {}).items()
+             if r.get("src") == "maintenance"}
+    if maint:
+        lines.append("**MAINTENANCE** (probes paused – declared, not a fault)")
+        for name, info in sorted(maint.items()):
+            lines.append(f"- {name}: {info.get('note') or 'declared maintenance'}"
+                         f" (until {info.get('until') or 'unspecified'})")
+        lines.append("")
     if events:
         ev_tags = sorted({e["event_type"] for e in events.values()})
         lines.append(f"**EVENTS** [{', '.join(ev_tags)}]")
@@ -938,6 +1030,8 @@ def _build_human_report(host_results, svc_results, findings, fixes,
                        f"temp {m.get('temp_c')}C  via {r.get('src')}")
             elif r.get("ping"):
                 txt = "ping only (no metrics)"
+            elif r.get("src") == "maintenance":
+                txt = "MAINTENANCE – " + ((r.get("maintenance") or {}).get("note") or "paused")
             else:
                 txt = "UNREACHABLE"
             lines.append(f"- {h['name']}: {txt}")
@@ -992,10 +1086,12 @@ def _run(cfg, monitor=False):
     reminder_s = th.get("alert_cooldown_s", 6 * 3600)
 
     # ---- sweep ----
-    host_results, findings, hub = check_hosts(cfg)
+    maint = maintenance_hosts(cfg, now)
+    host_results, findings, hub = check_hosts(cfg, maint)
     hostcfg_map = {h["name"]: h for h in cfg["hosts"]}
 
-    svc_results = check_services(cfg)
+    svc_results = check_services(cfg, maint)
+
     for s, state, detail in svc_results:
         if state == "ok":
             continue
@@ -1060,6 +1156,10 @@ def _run(cfg, monitor=False):
     # Track suppressed incident keys (parent host down) to avoid labeling them
     # as recovered when they vanish from current_incidents due to suppression.
     suppressed_keys = {incident_key(f) for f in findings if f.get("suppressed")}
+    # Declared maintenance also quiets prior incidents: a deliberately powered-off
+    # host must not emit a false "recovered" when its alert silently disappears.
+    suppressed_keys |= {k for k in st.get("incidents", {})
+                        if st["incidents"][k].get("host") in maint}
 
     # Remove successfully app-verified repairs from active incidents so they
     # are not kept as open incidents and instead emit recovery events next tick.
@@ -1107,9 +1207,27 @@ def _run(cfg, monitor=False):
     if monitor:
         if something_to_report:
             payload = _build_monitor_payload(current_incidents, events,
-                                             new_escalations, fixes, now)
+                                             new_escalations, fixes, now,
+                                             maint=maint)
             st["monitor_payload_json"] = json.dumps(payload, sort_keys=True)
         frozen = st.get("monitor_payload_json")
+        # A maintenance declaration or expiry is itself a payload change, so the
+        # frozen ticket reflects it and the cron delivers exactly one notice.
+        # Compare WITHOUT generated_at: the stamp changes every tick and must not
+        # masquerade as a new event (that would defeat the cron hash suppression).
+        def _stable(p):
+            q = json.loads(json.dumps(p)) if not isinstance(p, str) else json.loads(p)
+            q.pop("generated_at", None)
+            return json.dumps(q, sort_keys=True)
+
+        if maint or (isinstance(frozen, str) and json.loads(frozen).get("maintenance")):
+            fresh = _build_monitor_payload(current_incidents, events,
+                                           new_escalations, fixes, now,
+                                           maint=maint)
+            if not frozen or _stable(fresh) != _stable(frozen):
+                log(f"REPORT maintenance change: {sorted(maint)}")
+                frozen = json.dumps(fresh, sort_keys=True)
+                st["monitor_payload_json"] = frozen
         if not frozen:
             payload = _build_monitor_payload({}, {}, [], [], now)
             frozen = json.dumps(payload, sort_keys=True)

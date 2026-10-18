@@ -21,7 +21,7 @@
     { "name": "g9",         "ip": "192.168.2.144", "role": "Hermes primary",     "exec": {"via": "local"} },
     { "name": "blknode",    "ip": "192.168.2.155", "role": "Hermes agents + storage", "exec": {"via": "ssh", "alias": "blknode",    "sudo": true} },
     { "name": "framework",  "ip": "192.168.2.195", "role": "image/video gen (family-shared)", "exec": {"via": "ssh", "alias": "framework-ip", "sudo": true} },
-    { "name": "mediavault", "ip": "192.168.2.129", "role": "OpenMediaVault NAS", "hub_name": "openmediavault", "exec": {"via": "ssh", "alias": "mediavault", "sudo": true} },
+    { "name": "mediavault", "ip": "192.168.2.129", "role": "OpenMediaVault NAS (VM 101 on proxmox1)", "hub_name": "openmediavault", "parent_host": "proxmox1", "exec": {"via": "ssh", "alias": "mediavault", "sudo": true} },
     { "name": "orin1",      "ip": "192.168.2.180", "role": "Jetson Orin - OCR/transcode", "exec": {"via": "ssh", "alias": "orin1", "sudo": true} },
     { "name": "dxp4800",    "ip": "192.168.2.134", "role": "Proxmox hypervisor", "exec": {"via": "ssh", "alias": "dxp4800",    "sudo": false} },
     { "name": "proxmox1",   "ip": "192.168.2.207", "role": "Proxmox hypervisor", "exec": {"via": "ssh", "alias": "proxmox1",   "sudo": true} },
@@ -30,6 +30,7 @@
       "container": true,
       "_note": "cpu_unreliable: lxcfs passes the HOST's per-CPU /proc/stat lines into the container, so this agent's cpu%/load mirror the parent's first N cores. Never raise a CPU-runaway alert from this host's numbers - the parent's own agent reports the real burn." },
     { "name": "media03",    "ip": "192.168.2.210", "role": "VM on proxmox1 - ffmpeg/VAAPI",
+      "parent_host": "proxmox1",
       "exec": {"via": "ssh", "alias": "media03", "sudo": true},
       "expect_no_agent": false,
       "_note": "distbtop agent enabled; full metrics monitoring for VM 103 on proxmox1." }

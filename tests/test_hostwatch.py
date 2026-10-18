@@ -491,6 +491,87 @@ class TestHostwatchHomeOverride(unittest.TestCase):
                 _load_hw()
 
 
+# ── 8b. Declared maintenance windows ─────────────────────────────────────────
+
+class TestMaintenanceWindows(unittest.TestCase):
+    """A deliberately powered-off host must be quiet, then wake on expiry."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(dir=SCRATCH)
+        self.cfg = {
+            "thresholds": _make_cfg()["thresholds"],
+            "hosts": [
+                {"name": "hyper", "ip": "10.0.0.1"},
+                {"name": "vm-a", "ip": "10.0.0.2", "parent_host": "hyper"},
+                {"name": "other", "ip": "10.0.0.3"},
+            ],
+            "services": [],
+        }
+
+    def tearDown(self):
+        import shutil
+        shutil.rmtree(self.tmp, ignore_errors=True)
+        os.environ.pop("HOSTWATCH_HOME", None)
+
+    def _hw(self):
+        os.environ["HOSTWATCH_HOME"] = self.tmp
+        hw = _load_hw()
+        return hw
+
+    def _write_maint(self, payload):
+        with open(os.path.join(self.tmp, "hostwatch.maintenance.json"), "w") as f:
+            f.write(payload if isinstance(payload, str) else json.dumps(payload))
+
+    def _iso(self, offset):
+        from datetime import datetime, timedelta, timezone
+        return (datetime.now(timezone.utc) + timedelta(seconds=offset)).isoformat()
+
+    def test_future_window_quiets_host_and_inherited_dependent(self):
+        hw = self._hw()
+        self._write_maint({"hosts": {"hyper": {"until": self._iso(3600),
+                                              "note": "cooling"}}})
+        active = hw.maintenance_hosts(self.cfg)
+        self.assertIn("hyper", active)
+        self.assertIn("vm-a", active, "dependents must inherit the parent window")
+        self.assertNotIn("other", active)
+        self.assertIn("follows hyper", active["vm-a"]["note"])
+
+    def test_expired_window_does_not_quiet_host(self):
+        hw = self._hw()
+        self._write_maint({"hosts": {"hyper": {"until": self._iso(-60)}}})
+        self.assertEqual(hw.maintenance_hosts(self.cfg), {})
+
+    def test_bare_string_until_is_accepted(self):
+        hw = self._hw()
+        self._write_maint({"hosts": {"other": self._iso(600)}})
+        self.assertIn("other", hw.maintenance_hosts(self.cfg))
+
+    def test_config_level_window_also_honored(self):
+        hw = self._hw()
+        cfg = {"hosts": [{"name": "hyper", "ip": "10.0.0.1",
+                          "maintenance_until": self._iso(600),
+                          "maintenance_note": "firmware"}]}
+        active = hw.maintenance_hosts(cfg)
+        self.assertEqual(active["hyper"]["note"], "firmware")
+
+    def test_malformed_override_never_disables_watch(self):
+        hw = self._hw()
+        self._write_maint("{not json")
+        self.assertEqual(hw.maintenance_hosts(self.cfg), {})
+
+    def test_maintenance_host_never_probed_or_flagged(self):
+        hw = self._hw()
+        self._write_maint({"hosts": {"hyper": {"until": self._iso(600)}}})
+        maint = hw.maintenance_hosts(self.cfg)
+        with patch.object(hw, "hub_snapshot", return_value={}), \
+             patch.object(hw, "ping", side_effect=lambda ip: False), \
+             patch.object(hw, "agent_metrics", return_value=None):
+            results, findings, _hub = hw.check_hosts(self.cfg, maint)
+        self.assertEqual(results["hyper"]["src"], "maintenance")
+        self.assertEqual([f["host"] for f in findings], ["other"],
+                         "only the non-maintenance host may raise host_down")
+
+
 # ── 9. Monitor entry point: stable JSON, 8 K cap ─────────────────────────────
 
 class TestMonitorEntryPoint(unittest.TestCase):
