@@ -1309,6 +1309,87 @@ class TestVolatileGate(unittest.TestCase):
         self.assertEqual(self.hw._volatile_min_samples(None, "g9:temp"), 2)
 
 
+class TestHeldVolatileKeepsIncident(unittest.TestCase):
+    """A held volatile sample must not retire an open incident as 'recovered'."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(dir=SCRATCH)
+        os.makedirs(os.path.join(self.tmp, "scripts"))
+        self.cfg = _make_cfg(extra_hosts=[
+            {"name": "g9", "ip": "192.168.2.144", "exec": {"via": "local"}}])
+        self.cfg["thresholds"]["volatile_gate_samples"] = {"g9:temp": 3}
+        with open(os.path.join(self.tmp, "scripts", "hostwatch.json"), "w") as f:
+            json.dump(self.cfg, f)
+        os.environ["HOSTWATCH_HOME"] = self.tmp
+        self.hw = _load_hw()
+        self.clock = [1_000_000.0]
+        self.temp = [82.0]
+
+        def _check_hosts(cfg, maint):
+            res = [{"name": "g9", "alive": True, "src": "hub",
+                    "temp_c": self.temp[0]}]
+            findings = [dict(sev="warn", host="g9", kind="temp",
+                             detail=f"temperature {self.temp[0]:.0f}C")]
+            return res, findings, {}
+
+        self._p = patch("hostwatch.check_hosts", side_effect=_check_hosts)
+        self._p2 = patch("hostwatch.check_services", return_value=[])
+        self._p3 = patch("hostwatch.time.time", side_effect=lambda: self.clock[0])
+        for p in (self._p, self._p2, self._p3):
+            p.start()
+            self.addCleanup(p.stop)
+
+    def tearDown(self):
+        os.environ.pop("HOSTWATCH_HOME", None)
+        _load_hw()
+        import shutil
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def _seed_open_temp_incident(self):
+        st = self.hw.load_state()
+        st["incidents"] = {"g9:temp:temp": {
+            "sev": "warn", "kind": "temp", "host": "g9", "name": None,
+            "unit": None, "state": None, "detail": "temperature 86C"}}
+        st["last_emitted"] = {"g9:temp:temp": self.clock[0] - 60}
+        self.hw.save_state(st)
+
+    def test_held_sample_keeps_incident_open_without_event(self):
+        self._seed_open_temp_incident()
+        code, out = self.hw._run(self.cfg, monitor=True)
+        payload = json.loads(out)
+        self.assertEqual(payload["events"], {},
+                         "held sample must not emit recovered/new")
+        st = self.hw.load_state()
+        self.assertIn("g9:temp:temp", st["incidents"],
+                      "open temp incident must survive a held sample")
+        self.assertEqual(st["volatile"]["g9:temp"]["n"], 1)
+
+    def test_incident_recovers_only_after_temp_clears(self):
+        self._seed_open_temp_incident()
+        self.hw._run(self.cfg, monitor=True)
+        self.temp[0] = 60.0  # temp cleared
+        self.clock[0] += 600.0
+        # No finding when the metric is under threshold.
+        with patch("hostwatch.check_hosts",
+                   return_value=([{"name": "g9", "alive": True, "src": "hub",
+                                   "temp_c": 60}], [], {})):
+            code, out = self.hw._run(self.cfg, monitor=True)
+        payload = json.loads(out)
+        self.assertEqual(payload["events"]["g9:temp:temp"]["event_type"],
+                         "recovered")
+        self.assertNotIn("g9:temp:temp", payload["incidents"])
+
+    def test_three_samples_then_alert_without_prior_incident(self):
+        for _ in range(2):
+            code, out = self.hw._run(self.cfg, monitor=True)
+            self.assertEqual(json.loads(out)["events"], {})
+            self.clock[0] += 600.0
+        code, out = self.hw._run(self.cfg, monitor=True)
+        payload = json.loads(out)
+        self.assertEqual(payload["events"]["g9:temp:temp"]["event_type"], "new")
+        self.assertIn("g9:temp:temp", payload["incidents"])
+
+
 class TestSuiteIsolation(unittest.TestCase):
     """The regression suite must not write into the live runtime tree."""
 

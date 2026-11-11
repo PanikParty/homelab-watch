@@ -42,6 +42,11 @@ gate for one tick, so it requires three consecutive samples (30 min sustained)
 before an alert. Raise any other noisy metric with another `host:kind` entry;
 values are clamped to ≥2 and malformed entries fall back to the default.
 
+A held sample never retires an already-open incident: if the metric is still over
+its threshold, the incident stays open silently instead of emitting a false
+`recovered` while the reading is hot. It closes only when the reading actually
+drops back under the threshold.
+
 ## Declared maintenance (planned downtime)
 
 Never delete a host or disable the job for planned work — declare a window. The

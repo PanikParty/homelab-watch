@@ -886,6 +886,7 @@ def _apply_volatile_gate(findings, st, now, cfg=None, min_span=300):
         else:
             f["sev"] = "info"
             f["persisted"] = False
+            f["held"] = True
             f["detail"] += (f" (sample {ob['n']}/{need} – confirming, "
                             f"needs {need} consecutive)")
     # Reset gate for metrics that cleared this tick.
@@ -1202,6 +1203,19 @@ def _run(cfg, monitor=False):
     # are not kept as open incidents and instead emit recovery events next tick.
     # Work on a copy so raw_incidents is not mutated.
     current_incidents = dict(raw_incidents)
+
+    # A volatile metric still over its threshold but held by the consecutive
+    # sample gate must NOT retire an already-open incident: the condition has
+    # not recovered. Carry the prior incident forward so the tick stays silent
+    # instead of emitting a false "recovered: temperature 86C" while it is hot.
+    for f in findings:
+        if not f.get("held"):
+            continue
+        hkey = incident_key(f)
+        prior = (st.get("incidents") or {}).get(hkey)
+        if prior and hkey not in current_incidents:
+            current_incidents[hkey] = dict(prior)
+
     for fx in fixes:
         if fx.get("ok") and fx.get("application_verified"):
             for key in list(current_incidents):
