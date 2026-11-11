@@ -1201,5 +1201,99 @@ class TestMonitorModeRepairAndCooldown(unittest.TestCase):
         self.assertIsNone(r2, "Failed attempt must block retry via cooldown")
 
 
+# ── volatile gate: per-host sample counts ────────────────────────────────────
+
+class TestVolatileGate(unittest.TestCase):
+    """thresholds.volatile_gate_samples raises the consecutive-sample count."""
+
+    def setUp(self):
+        self.hw = _load_hw()
+
+    @staticmethod
+    def _temp_finding(host="g9", tc=80):
+        return dict(sev="warn", host=host, kind="temp",
+                    detail=f"temperature {tc:.0f}C")
+
+    def _cfg(self, samples=None, default=2):
+        cfg = _make_cfg()
+        cfg["thresholds"]["volatile_gate_default"] = default
+        cfg["thresholds"]["volatile_gate_max_gap_s"] = 1800
+        if samples:
+            cfg["thresholds"]["volatile_gate_samples"] = samples
+        return cfg
+
+    def test_default_gate_needs_two_samples(self):
+        hw, cfg, st = self.hw, self._cfg(), _empty_state()
+        f1 = self._temp_finding("blknode")
+        hw._apply_volatile_gate([f1], st, 1000.0, cfg)
+        self.assertEqual(f1["sev"], "info")
+        self.assertFalse(f1["persisted"])
+        f2 = self._temp_finding("blknode")
+        hw._apply_volatile_gate([f2], st, 1600.0, cfg)
+        self.assertEqual(f2["sev"], "warn")
+        self.assertTrue(f2["persisted"])
+
+    def test_g9_temp_needs_three_consecutive_samples(self):
+        hw = self.hw
+        cfg = self._cfg(samples={"g9:temp": 3})
+        st = _empty_state()
+        for i, t in enumerate((1000.0, 1600.0)):
+            f = self._temp_finding("g9")
+            hw._apply_volatile_gate([f], st, t, cfg)
+            self.assertEqual(f["sev"], "info",
+                             f"sample {i + 1}/3 must still be held")
+            self.assertIn(f"sample {i + 1}/3", f["detail"])
+        f3 = self._temp_finding("g9")
+        hw._apply_volatile_gate([f3], st, 2200.0, cfg)
+        self.assertEqual(f3["sev"], "warn")
+        self.assertTrue(f3["persisted"])
+
+    def test_override_does_not_apply_to_other_hosts(self):
+        hw = self.hw
+        cfg = self._cfg(samples={"g9:temp": 3})
+        st = _empty_state()
+        hw._apply_volatile_gate([self._temp_finding("g9")], st, 1000.0, cfg)
+        # blknode keeps the default 2-sample gate even though g9:temp is 3.
+        hw._apply_volatile_gate([self._temp_finding("blknode")], st, 1600.0, cfg)
+        f = self._temp_finding("blknode")
+        hw._apply_volatile_gate([f], st, 2200.0, cfg)
+        self.assertEqual(f["sev"], "warn")
+        self.assertTrue(f["persisted"])
+
+    def test_non_consecutive_gap_restarts_streak(self):
+        hw = self.hw
+        cfg = self._cfg(samples={"g9:temp": 3})
+        st = _empty_state()
+        hw._apply_volatile_gate([self._temp_finding("g9")], st, 1000.0, cfg)
+        hw._apply_volatile_gate([self._temp_finding("g9")], st, 1600.0, cfg)
+        # 40 min later: ticks were missed, so this is sample 1 of a new streak.
+        f = self._temp_finding("g9")
+        hw._apply_volatile_gate([f], st, 4000.0, cfg)
+        self.assertEqual(f["sev"], "info")
+        self.assertFalse(f["persisted"])
+        self.assertEqual(st["volatile"]["g9:temp"]["n"], 1)
+        self.assertIn("sample 1/3", f["detail"])
+
+    def test_cleared_metric_resets_streak(self):
+        hw = self.hw
+        cfg = self._cfg(samples={"g9:temp": 3})
+        st = _empty_state()
+        hw._apply_volatile_gate([self._temp_finding("g9")], st, 1000.0, cfg)
+        hw._apply_volatile_gate([self._temp_finding("g9")], st, 1600.0, cfg)
+        hw._apply_volatile_gate([], st, 2200.0, cfg)  # temp cleared
+        self.assertNotIn("g9:temp", st["volatile"])
+        f = self._temp_finding("g9")
+        hw._apply_volatile_gate([f], st, 2800.0, cfg)
+        self.assertEqual(f["sev"], "info")
+        self.assertIn("sample 1/3", f["detail"])
+
+    def test_bad_config_values_fall_back(self):
+        cfg = _make_cfg()
+        cfg["thresholds"]["volatile_gate_samples"] = {"g9:temp": "nonsense"}
+        cfg["thresholds"]["volatile_gate_max_gap_s"] = 0
+        self.assertEqual(self.hw._volatile_min_samples(cfg, "g9:temp"), 2)
+        self.assertEqual(self.hw._volatile_min_samples(None, "g9:temp"), 2)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

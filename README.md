@@ -25,6 +25,23 @@ Healthy startup may invoke the model once to establish the scheduler baseline; t
 
 Runtime state and logs live outside this repository under `/root/.hermes/` and are ignored by Git. `HOSTWATCH_HOME` can point to an isolated runtime directory for tests.
 
+## Volatile metrics gate (temp / load / mem)
+
+A temperature, load or memory reading must persist before it becomes an event.
+The gate counts **consecutive ticks**; a single tick that crosses the threshold
+is held as `info` (visible in normal output under **HELD**, never an incident).
+
+```json
+"volatile_gate_default": 2,              // samples required, all hosts/kinds
+"volatile_gate_max_gap_s": 1800,         // gap that breaks a streak
+"volatile_gate_samples": { "g9:temp": 3 } // per-"<host>:<kind>" override
+```
+
+`g9` runs hotter near the 78 C warn line and its package sensor spikes across the
+gate for one tick, so it requires three consecutive samples (30 min sustained)
+before an alert. Raise any other noisy metric with another `host:kind` entry;
+values are clamped to ≥2 and malformed entries fall back to the default.
+
 ## Declared maintenance (planned downtime)
 
 Never delete a host or disable the job for planned work — declare a window. The

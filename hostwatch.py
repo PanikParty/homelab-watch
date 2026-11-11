@@ -833,8 +833,38 @@ def maybe_fix(cfg, st, hostcfg, unit, reason, summary):
 
 # ---------------------------------------------------------------- volatile gate
 
-def _apply_volatile_gate(findings, st, now, min_span=300):
-    """Require two consecutive observations ≥ min_span apart for temp/load/mem."""
+def _volatile_min_samples(cfg, key):
+    """Consecutive samples required before a volatile metric counts as real.
+
+    Default 2 (two consecutive ticks).  thresholds.volatile_gate_samples maps
+    "<host>:<kind>" to a higher count for metrics whose single-tick readings
+    are known to be noisy (e.g. core-temp spikes near the warn gate).
+    """
+    th = (cfg or {}).get("thresholds") or {}
+    overrides = th.get("volatile_gate_samples") or {}
+    try:
+        need = int(overrides.get(key, th.get("volatile_gate_default", 2)))
+    except (TypeError, ValueError):
+        need = 2
+    return max(2, need)
+
+
+def _apply_volatile_gate(findings, st, now, cfg=None, min_span=300):
+    """Require N consecutive observations ≥ min_span apart for temp/load/mem.
+
+    N comes from thresholds.volatile_gate_samples per "<host>:<kind>", else
+    thresholds.volatile_gate_default (2).  A streak is also broken when the
+    gap since the previous sample exceeds volatile_gate_max_gap_s (default
+    1800), so "consecutive" means consecutive ticks, not samples scattered
+    across hours.
+    """
+    th = (cfg or {}).get("thresholds") or {}
+    try:
+        max_gap = int(th.get("volatile_gate_max_gap_s", 1800))
+    except (TypeError, ValueError):
+        max_gap = 1800
+    if max_gap <= 0:
+        max_gap = 1800
     VOLATILE = {"temp", "load", "mem"}
     seen_vol = set()
     for f in findings:
@@ -842,15 +872,22 @@ def _apply_volatile_gate(findings, st, now, min_span=300):
             continue
         key = f"{f['host']}:{f['kind']}"
         seen_vol.add(key)
+        need = _volatile_min_samples(cfg, key)
         ob = st.setdefault("volatile", {}).setdefault(key, {"first": now, "n": 0})
+        prev_last = ob.get("last")
+        if prev_last is not None and now - prev_last > max_gap:
+            # Streak was interrupted (missed ticks): start over.
+            ob["first"] = now
+            ob["n"] = 0
         ob["n"] += 1
         ob["last"] = now
-        if ob["n"] >= 2 and now - ob["first"] >= min_span:
+        if ob["n"] >= need and now - ob["first"] >= min_span:
             f["persisted"] = True
         else:
             f["sev"] = "info"
             f["persisted"] = False
-            f["detail"] += " (first sample – confirming next run)"
+            f["detail"] += (f" (sample {ob['n']}/{need} – confirming, "
+                            f"needs {need} consecutive)")
     # Reset gate for metrics that cleared this tick.
     st["volatile"] = {k: v for k, v in (st.get("volatile") or {}).items()
                       if k in seen_vol}
@@ -1116,7 +1153,7 @@ def _run(cfg, monitor=False):
         findings.remove(f)
 
     # ---- volatile persistence gate ----
-    _apply_volatile_gate(findings, st, now)
+    _apply_volatile_gate(findings, st, now, cfg)
 
     # ---- repairs (allowlisted only; DRY_RUN guarded inside maybe_fix) ----
     fixes = []
