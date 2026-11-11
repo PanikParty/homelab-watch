@@ -59,11 +59,25 @@ def _empty_state():
 
 
 def _load_hw():
-    """Import or reload hostwatch so env-var patches take effect."""
+    """Import or reload hostwatch so env-var patches take effect.
+
+    Also keeps the suite out of the production runtime tree: unless a test
+    explicitly points HOSTWATCH_HOME somewhere, module-level LOG/LOCK are
+    redirected into the scratch sandbox.  Without this, helper tests that
+    patch only STATE/CONFIG append fake FIX/SKIP lines to the real
+    /root/.hermes/logs/hostwatch.log, which the incident investigator reads
+    as evidence.
+    """
     if "hostwatch" in sys.modules:
-        return importlib.reload(sys.modules["hostwatch"])
-    import hostwatch
-    return hostwatch
+        hw = importlib.reload(sys.modules["hostwatch"])
+    else:
+        import hostwatch as hw
+    if not os.environ.get("HOSTWATCH_HOME"):
+        sandbox = os.path.join(SCRATCH, "hw-suite")
+        os.makedirs(sandbox, exist_ok=True)
+        hw.LOG = os.path.join(sandbox, "hostwatch.log")
+        hw.LOCK = os.path.join(sandbox, "hostwatch.lock")
+    return hw
 
 
 def _make_curl_mock(stdout, returncode, stderr=""):
@@ -1293,6 +1307,22 @@ class TestVolatileGate(unittest.TestCase):
         cfg["thresholds"]["volatile_gate_max_gap_s"] = 0
         self.assertEqual(self.hw._volatile_min_samples(cfg, "g9:temp"), 2)
         self.assertEqual(self.hw._volatile_min_samples(None, "g9:temp"), 2)
+
+
+class TestSuiteIsolation(unittest.TestCase):
+    """The regression suite must not write into the live runtime tree."""
+
+    def test_log_and_lock_are_sandboxed(self):
+        hw = _load_hw()
+        if os.environ.get("HOSTWATCH_HOME"):
+            self.skipTest("HOSTWATCH_HOME is set by the caller")
+        live = os.path.realpath("/root/.hermes/logs/hostwatch.log")
+        self.assertNotEqual(os.path.realpath(hw.LOG), live,
+                            "suite would append fake FIX lines to the live log")
+        self.assertTrue(os.path.realpath(hw.LOG).startswith(
+            os.path.realpath(SCRATCH)))
+        self.assertTrue(os.path.realpath(hw.LOCK).startswith(
+            os.path.realpath(SCRATCH)))
 
 
 if __name__ == "__main__":
