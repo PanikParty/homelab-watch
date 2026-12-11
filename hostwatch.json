@@ -24,7 +24,7 @@
   "hosts": [
     { "name": "g9",         "ip": "192.168.2.144", "role": "Hermes primary",     "exec": {"via": "local"} },
     { "name": "blknode",    "ip": "192.168.2.155", "role": "Hermes agents + storage", "exec": {"via": "ssh", "alias": "blknode",    "sudo": true} },
-    { "name": "framework",  "ip": "192.168.2.195", "role": "image/video gen (family-shared)", "exec": {"via": "ssh", "alias": "framework-ip", "sudo": true} },
+    { "name": "framework",  "ip": "192.168.2.197", "role": "image/video gen (family-shared)", "exec": {"via": "ssh", "alias": "framework-ip", "sudo": true} },
     { "name": "mediavault", "ip": "192.168.2.129", "role": "OpenMediaVault NAS (VM 101 on proxmox1)", "hub_name": "openmediavault", "parent_host": "proxmox1", "exec": {"via": "ssh", "alias": "mediavault", "sudo": true} },
     { "name": "orin1",      "ip": "192.168.2.180", "role": "Jetson Orin - OCR/transcode", "exec": {"via": "ssh", "alias": "orin1", "sudo": true} },
     { "name": "dxp4800",    "ip": "192.168.2.134", "role": "Proxmox hypervisor", "exec": {"via": "ssh", "alias": "dxp4800",    "sudo": false} },
@@ -50,7 +50,7 @@
       "probe": "http://192.168.2.136:11434/api/tags", "autofix": true },
 
     { "host": "framework", "name": "ollama (agent vision backend)", "unit": "ollama",
-      "probe": "http://192.168.2.195:11434/api/tags", "autofix": true,
+      "probe": "http://192.168.2.197:11434/api/tags", "autofix": true,
       "_why": "If this dies the agent goes blind to every image." },
 
     { "host": "g9", "name": "homelab-index", "unit": "homelab-index.service",
@@ -67,6 +67,6 @@
     { "host": "orin1", "name": "OCR service", "unit": null,
       "probe": "http://192.168.2.180:8090/docs", "autofix": false },
     { "host": "framework", "name": "transcriber", "unit": null,
-      "probe": "http://192.168.2.195:8095/", "autofix": false }
+      "probe": "http://192.168.2.197:8095/", "autofix": false }
   ]
 }
