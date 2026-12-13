@@ -439,6 +439,56 @@ class TestIncidentDiff(unittest.TestCase):
         self.assertNotEqual(k1, k2)
 
 
+class TestDiskCollection(unittest.TestCase):
+    """check_hosts must alert on every *distinct* filesystem that is full.
+
+    The collector de-duplicates candidates by identity so that bind mounts of
+    one filesystem (/tmp, /var/tmp, /) produce a single finding.  Identity must
+    be the filesystem's own numbers — capacity alone collides for two separate
+    volumes provisioned at the same size, silently hiding one full disk.
+    """
+
+    G = 2 ** 30
+
+    def _check_hosts(self, disk):
+        hw = _load_hw()
+        met = {"online": True, "time": int(time.time() * 1000),
+               "mem": {"total": 8 * self.G, "used": 2 * self.G,
+                       "avail": 6 * self.G},
+               "load": [0.1], "num_cpu": 4, "temp_c": 40, "procs": [],
+               "disk": disk}
+        cfg = {**_make_cfg(),
+               "hosts": [{"name": "media03", "ip": "192.168.2.210",
+                          "exec": {"via": "ssh", "alias": "media03",
+                                   "sudo": True}}],
+               "services": []}
+        hub = {"media03": {"host": "media03", **met}}
+        with patch.multiple("hostwatch",
+                            hub_snapshot=lambda **k: hub,
+                            ping=lambda ip, **k: True,
+                            agent_metrics=lambda *a, **k: None):
+            _res, findings, _hub = hw.check_hosts(cfg, {})
+        return [f for f in findings if f.get("kind") == "disk"]
+
+    def test_same_size_volumes_both_reported(self):
+        """Two 100 GiB filesystems: a full /srv must not hide behind /."""
+        disk = {"fs_used": 20 * self.G, "fs_total": 100 * self.G,
+                "fs": [{"mount": "/", "used": 20 * self.G, "total": 100 * self.G},
+                       {"mount": "/srv", "used": 95 * self.G, "total": 100 * self.G}]}
+        found = self._check_hosts(disk)
+        self.assertEqual([f["mount"] for f in found], ["/srv"],
+                         f"full /srv was not reported: {found}")
+
+    def test_bind_mounts_of_one_filesystem_reported_once(self):
+        """Same filesystem under three mounts is still one incident."""
+        disk = {"fs_used": 95 * self.G, "fs_total": 100 * self.G,
+                "fs": [{"mount": "/", "used": 95 * self.G, "total": 100 * self.G},
+                       {"mount": "/tmp", "used": 95 * self.G, "total": 100 * self.G},
+                       {"mount": "/var/tmp", "used": 95 * self.G, "total": 100 * self.G}]}
+        found = self._check_hosts(disk)
+        self.assertEqual(len(found), 1, f"expected one finding, got {found}")
+
+
 # ── 7. State loading: fail-closed ────────────────────────────────────────────
 
 class TestStateLoadingFailClosed(unittest.TestCase):

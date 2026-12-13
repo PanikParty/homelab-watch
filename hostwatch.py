@@ -488,9 +488,13 @@ def check_hosts(cfg, maint=None):
         for mount, used, total in cand:
             if total < th.get("disk_min_gib", 5) * 2**30:
                 continue
-            if total in seen_fs:
+            # Dedupe the SAME filesystem (bind mounts such as /tmp and
+            # /var/tmp report identical statvfs numbers), not every
+            # filesystem that happens to have the same capacity.
+            ident = (total, used)
+            if ident in seen_fs:
                 continue
-            seen_fs.add(total)
+            seen_fs.add(ident)
             pct = 100.0 * used / total
             if pct >= th["disk_warn_pct"]:
                 findings.append(dict(sev="warn", host=name, kind="disk",
