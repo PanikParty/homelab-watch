@@ -327,6 +327,18 @@ def ping(ip, timeout=2):
         return False
 
 
+def arp_alive(ip, timeout=2):
+    """True when the IP answers ARP — the box is powered and its NIC is up
+    even though ICMP/TCP may be dropped (e.g. booted into Windows, whose
+    firewall drops ping while the agent is absent).  Same-L2 only."""
+    try:
+        r = subprocess.run(["arping", "-c", "1", "-w", str(timeout), ip],
+                           capture_output=True, text=True, timeout=timeout + 3)
+    except Exception:
+        return False
+    return r.returncode == 0 and "Unicast reply" in (r.stdout or "")
+
+
 def host_exec(hcfg, cmd, timeout=15):
     """Run a shell command on a host per its exec spec.  Returns (rc, output)."""
     ex = hcfg.get("exec", {})
@@ -467,6 +479,15 @@ def check_hosts(cfg, maint=None):
         if r.get("src") == "maintenance":
             continue
         if m is None and not r["ping"]:
+            # Dual-boot hosts (e.g. framework used for Windows gaming) are
+            # powered and ARP-answering while ICMP and the agent are gone.
+            # Only a host that fails ARP too is actually down.
+            alt = h.get("dual_boot_os")
+            if alt and arp_alive(h["ip"]):
+                findings.append(dict(sev="info", host=name, kind="host_down",
+                                     detail=(f"alive on LAN (ARP reply) but no ICMP or agent "
+                                             f"- expected: booted into {alt}")))
+                continue
             findings.append(dict(sev="critical", host=name, kind="host_down",
                                  detail="unreachable (no agent, no ping)"))
             continue
@@ -642,7 +663,7 @@ def suppress_child_incidents(findings):
         if f.get("host") in down_hosts and f.get("kind") != "host_down":
             f["suppressed"] = True
             f["sev"] = "info"
-            f["detail"] = f.get("detail", "") + " [suppressed: parent host down]"
+            f["detail"] = f.get("detail", "") + " [suppressed: host unreachable]"
         else:
             f.setdefault("suppressed", False)
         result.append(f)

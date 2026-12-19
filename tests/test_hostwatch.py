@@ -489,6 +489,56 @@ class TestDiskCollection(unittest.TestCase):
         self.assertEqual(len(found), 1, f"expected one finding, got {found}")
 
 
+class TestDualBootHost(unittest.TestCase):
+    """A dual-boot host (framework: Linux + Windows gaming) is powered and
+    ARP-answering while Windows drops ICMP and has no Linux agent.  Only a
+    host that fails ARP is actually down."""
+
+    def _findings(self, arp, ping=False):
+        hw = _load_hw()
+        cfg = {**_make_cfg(),
+               "hosts": [{"name": "framework", "ip": "192.168.2.197",
+                          "exec": {"via": "ssh", "alias": "framework-ip",
+                                   "sudo": True},
+                          "dual_boot_os": "Windows (gaming)"}],
+               "services": []}
+        with patch.multiple("hostwatch",
+                            hub_snapshot=lambda **k: {},
+                            ping=lambda ip, **k: ping,
+                            agent_metrics=lambda *a, **k: None,
+                            arp_alive=lambda ip, **k: arp):
+            _res, findings, _hub = hw.check_hosts(cfg, {})
+        return [f for f in findings if f.get("kind") == "host_down"]
+
+    def test_arp_alive_unreachable_is_info_not_incident(self):
+        f = self._findings(arp=True)
+        self.assertEqual(len(f), 1)
+        self.assertEqual(f[0]["sev"], "info",
+                         "ARP-alive dual-boot host must not raise host_down")
+        self.assertIn("Windows", f[0]["detail"])
+
+    def test_arp_dead_still_critical(self):
+        f = self._findings(arp=False)
+        self.assertEqual(len(f), 1)
+        self.assertEqual(f[0]["sev"], "critical")
+
+    def test_no_flag_keeps_old_behavior(self):
+        hw = _load_hw()
+        cfg = {**_make_cfg(),
+               "hosts": [{"name": "blknode", "ip": "192.168.2.155",
+                          "exec": {"via": "ssh", "alias": "blknode"}}],
+               "services": []}
+        with patch.multiple("hostwatch",
+                            hub_snapshot=lambda **k: {},
+                            ping=lambda ip, **k: False,
+                            agent_metrics=lambda *a, **k: None,
+                            arp_alive=lambda ip, **k: True):
+            _res, findings, _hub = hw.check_hosts(cfg, {})
+        f = [x for x in findings if x.get("kind") == "host_down"]
+        self.assertEqual(f[0]["sev"], "critical",
+                         "ARP alone must not downgrade a host without dual_boot_os")
+
+
 # ── 7. State loading: fail-closed ────────────────────────────────────────────
 
 class TestStateLoadingFailClosed(unittest.TestCase):
